@@ -58,6 +58,12 @@ TZ_NAME=Asia/Tashkent
 > v4 dan yangilanganda: eski «💵 Pul qabul qilish» yozuvlari avtomatik qarz to'lovi sifatida qayta hisoblanadi.
 
 
+## v15: To'liq tekshiruv va zakas kunlari
+
+- Zakas faqat **dushanba va seshanba** (`ORDER_DAYS=0,1`). Railway Variables'da `ORDER_DAYS` bo'lsa, uni o'chiring yoki `0,1` qiling.
+- Rahbar: nazoratchini o'chirishda «❌ Yo'q» tugmasi ishlamas edi, tuzatildi.
+- `tests/test_crawl.py`: har bir rolning hamma tugmalarini avtomatik bosib chiqadi va ombor/qarz hisobini tekshiradi.
+
 ## v14: Nazoratchi ham filial va login yaratadi
 
 - Nazoratchi → «🔑 Filial parollari» → «➕ Yangi filial va login yaratish»: nom → login → parol («0» — avtomatik).
@@ -84,7 +90,7 @@ TZ_NAME=Asia/Tashkent
   🛍 bekor qilinsa — kitob filial omboriga qaytadi, sotuv summasi ayriladi. 💳 bekor qilinsa — qarz qaytadi.
   Filialga va rahbarga xabar boradi. Tarix o'chmaydi (jurnalda «Nazoratchi bekor qildi» deb yoziladi).
 - **SMS yuborilmaydi**, «SMS jurnali» Excel'dan olib tashlandi. Hamma xabarlar faqat Telegram bot orqali.
-- **Zakas har kuni** qilinadi (`ORDER_DAYS` standart: hamma kunlar). Yetkazish sanasi faqat **shanba**:
+- **Zakas faqat dushanba va seshanba** qilinadi (v14, `ORDER_DAYS` standart: `0,1`). Boshqa kunlarda bot zakasni qabul qilmaydi. Yetkazish sanasi faqat **shanba**:
   navbatdagi 4 ta shanba sanasidan biri tanlanadi.
 
 ## v10: Chiqim / Kirim hisobotlari (shablon bo'yicha)

@@ -96,6 +96,9 @@ def env(tmp_path, monkeypatch):
 
     async def press(uid, data):
         counter[0] += 1
+        if os.environ.get("PRESS_LOG"):
+            with open(os.environ["PRESS_LOG"], "a") as fh:
+                fh.write(data + "\n")
         out.clear()
         u = User(id=uid, is_bot=False, first_name=f"u{uid}")
         msg = Message(message_id=5, date=datetime.datetime.now(), chat=Chat(id=uid, type="private"), from_user=u, text="x")
@@ -673,6 +676,7 @@ def test_v10_catalog_orders(tmp_path, monkeypatch, request):
         await h.say(B, M.BTN_BOSS); await h.say(B, "b"); await h.say(B, "bpass1")
         await h.say(B, M.BTN_B_LOGINS); await h.say(B, F); await h.say(B, "olm"); await h.say(B, "fpass1")
         await h.say(FU, M.BTN_FILIALS); await h.say(FU, "olm"); await h.say(FU, "fpass1")
+        M.ORDER_DAYS.update(range(7))  # sinov kuni zakas kuni bo'lmasligi mumkin
         assert "Qaysi fan" in await h.say(FU, M.BTN_F_ORDER)
         rus = M.val("SELECT id AS v FROM books WHERE name='RUS TILI'")
         await h.press(FU, f"ob:{rus}")

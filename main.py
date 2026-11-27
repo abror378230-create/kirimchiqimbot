@@ -71,7 +71,7 @@ DAILY_REPORT_HOUR = int(os.getenv("DAILY_REPORT_HOUR", "21"))  # rahbarga kunlik
 BACKUP_HOUR = int(os.getenv("BACKUP_HOUR", "23"))  # rahbarga kunlik zaxira nusxa soati (0-23, -1 = o'chiq)
 REMINDER_WEEKDAY = int(os.getenv("REMINDER_WEEKDAY", "0"))  # haftalik qarz eslatmasi kuni (0=Dushanba ... 6=Yakshanba)
 # Filiallar zakas bera oladigan kunlar (0=Dushanba ... 6=Yakshanba). Standart: har kuni (yetkazish faqat shanba)
-ORDER_DAYS = {int(x) for x in os.getenv("ORDER_DAYS", "0,1,2,3,4,5,6").replace(" ", "").split(",") if x.isdigit() and int(x) < 7}
+ORDER_DAYS = {int(x) for x in os.getenv("ORDER_DAYS", "0,1").replace(" ", "").split(",") if x.isdigit() and int(x) < 7}
 REMINDER_HOUR = int(os.getenv("REMINDER_HOUR", "10"))  # haftalik qarz eslatmasi soati (-1 = o'chiq)
 # SMS (TTZ 3.7, 9): hozircha Eskiz.uz qo'llab-quvvatlanadi. SMS_PROVIDER bo'sh bo'lsa SMS o'chiq (jurnalga «o'chiq» yoziladi).
 SMS_PROVIDER = os.getenv("SMS_PROVIDER", "").strip().lower()
@@ -2953,6 +2953,12 @@ async def b_ctrl_action(c: CallbackQuery, state: FSMContext):
         execute("DELETE FROM auth_sessions WHERE role=? AND login=?", (ROLE_CTRL, a["login"]))
         SESSION_CACHE.clear()
         await safe_edit(c, f"✅ {a['name']} o'chirildi va botdan chiqarildi.")
+
+
+@boss_r.callback_query(F.data == "pfx")
+async def b_cancel_inline(c: CallbackQuery, state: FSMContext):
+    await state.clear()
+    await safe_edit(c, "Bekor qilindi.")
 
 
 @boss_r.message(BossForm.c_name, NOT_MENU)
