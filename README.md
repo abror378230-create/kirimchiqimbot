@@ -58,6 +58,12 @@ TZ_NAME=Asia/Tashkent
 > v4 dan yangilanganda: eski «💵 Pul qabul qilish» yozuvlari avtomatik qarz to'lovi sifatida qayta hisoblanadi.
 
 
+## v14: Nazoratchi ham filial va login yaratadi
+
+- Nazoratchi → «🔑 Filial parollari» → «➕ Yangi filial va login yaratish»: nom → login → parol («0» — avtomatik).
+- Filial tanlanganda «✏️ Login/parolni o'zim yozaman» bilan mavjud filial loginini o'zgartirish mumkin.
+- Parol xabari chatdan o'chiriladi, amal `secret_log` ga yoziladi, rahbarga xabar boradi.
+
 ## v13: Admin filial yaratadi
 - **/admin → 🏢 Filiallar va loginlar**: «➕ Yangi filial yaratish» → nom → login → parol (yoki «0» — avtomatik parol).
   Mavjud filialni tanlab ham login/parol qo'yish mumkin. Parol yozilgan xabar va javob chatdan o'chiriladi,

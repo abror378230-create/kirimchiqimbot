@@ -777,3 +777,42 @@ def test_v13_admin_creates_filial(env):
         assert "Filiallar va loginlar" not in await h.say(FU, M.BTN_A_FILIALS)
 
     asyncio.run(go())
+
+
+def test_v14_controller_creates_filial(env):
+    """v14: nazoratchi ham filial yaratadi va o'zi login/parol qo'yadi; rahbarga xabar boradi."""
+    h, M = env, env.M
+    from aiogram.methods import DeleteMessage
+
+    async def go():
+        await setup(h)
+        r = await h.say(C, M.BTN_C_LOGINS)
+        assert "Yangi filial" in r
+        await h.press(C, "afn")
+        assert "bor" in await h.say(C, F)  # mavjud nom qabul qilinmaydi (IsFilial ushlab qolmaydi)
+        assert "login yozing" in await h.say(C, "15-Chilonzor")
+        assert "berilgan" in await h.say(C, "olm")  # boshqa filial logini band
+        await h.say(C, "chilon")
+        r = await h.say(C, "cpass77")
+        await settle()
+        assert "Filial yaratildi" in r and "cpass77" in r
+        assert "Nazoratchi" in r and "filiali yaratildi" in r  # rahbarga xabar
+        assert sum(isinstance(x, DeleteMessage) for x in h.out) >= 2
+        assert "15-Chilonzor" in M.FILIALS
+        assert M.val("SELECT COUNT(*) AS v FROM secret_log WHERE role='controller' AND filial='15-Chilonzor'") == 1
+        await h.say(FU, M.BTN_EXIT)
+        await h.say(FU, M.BTN_FILIALS); await h.say(FU, "chilon")
+        assert "Xush kelibsiz" in await h.say(FU, "cpass77")
+        # mavjud filial loginini nazoratchi o'zi yozadi
+        fid = M.FILIAL_IDS[F]
+        r = await h.press(C, f"lg:{fid}")
+        assert f"afl:{fid}" in str(h.out[-1]) or "o'zim yozaman" in str(h.out)
+        await h.press(C, f"afl:{fid}")
+        await h.say(C, "olmazor2")
+        r = await h.say(C, "newpass9")
+        assert "Login va parol saqlandi" in r
+        assert M.unseal(M.one("SELECT pwd_enc FROM filial_accounts WHERE login='olmazor2'")["pwd_enc"]) == "newpass9"
+        # nazoratchi menyusi qaytadi (admin menyusi emas)
+        assert M.BTN_C_GIVE in str(h.out[-1]) or M.BTN_C_GIVE in str(h.out[-2])
+
+    asyncio.run(go())

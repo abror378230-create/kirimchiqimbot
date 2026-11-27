@@ -2033,6 +2033,11 @@ async def c_pick_filial(m: Message, state: FSMContext):
 
 @ctrl_r.message(IsFilial())
 async def c_filial_picked(m: Message, state: FSMContext):
+    st = await state.get_state()
+    if st == AdminForm.fname.state:  # v14: yangi filial nomi mavjud nom bilan bir xil yozilgan
+        return await a_filial_name(m, state)
+    if st == AdminForm.flogin.state:
+        return await a_filial_login(m, state)
     d = await state.get_data()
     action, f = d.get("action"), m.text
     if action == "give":
@@ -3762,9 +3767,10 @@ def save_filial_password(filial: str, login: str, pwd: str):
     logout_filial(filial)
 
 
-def logins_list_markup():
+def logins_list_markup(role: Optional[str] = None):
     accs = {r["filial"]: r["login"] for r in rows("SELECT filial, login FROM filial_accounts")}
-    return kb([(f"{f} — {'👤 ' + accs[f] if f in accs else '❌ login yo‘q'}", f"lg:{FILIAL_IDS[f]}")
+    top = [("➕ Yangi filial va login yaratish", "afn")] if role == ROLE_CTRL else []
+    return kb(top + [(f"{f} — {'👤 ' + accs[f] if f in accs else '❌ login yo‘q'}", f"lg:{FILIAL_IDS[f]}")
                for f in FILIALS if f in FILIAL_IDS])
 
 
@@ -3775,7 +3781,8 @@ async def c_logins(m: Message, state: FSMContext):
         await m.answer("Filiallar yo'q.", reply_markup=ctrl_kb())
         return
     await m.answer(f"🔑 Filial login va parollari.\nFilialni tanlang. Parol {SECRET_TTL} soniyadan keyin chatdan "
-                   "o'chiriladi, uni hech kimga ko'rsatmang.", reply_markup=logins_list_markup())
+                   "o'chiriladi, uni hech kimga ko'rsatmang.\nYangi filial ochish uchun «➕ Yangi filial va login yaratish» ni bosing.",
+                   reply_markup=logins_list_markup(ROLE_CTRL))
 
 
 def _filial_by_id(data: str) -> Optional[str]:
@@ -3786,7 +3793,8 @@ def _filial_by_id(data: str) -> Optional[str]:
     return next((f for f, i in FILIAL_IDS.items() if i == fid and f in FILIALS), None)
 
 
-async def send_secret(c: CallbackQuery, bot: Bot, filial: str, login: str, pwd: Optional[str], head: str = ""):
+async def send_secret(c: CallbackQuery, bot: Bot, filial: str, login: str, pwd: Optional[str], head: str = "",
+                      role: Optional[str] = None):
     import html as _html
     if pwd:
         p = f"<tg-spoiler><code>{_html.escape(pwd)}</code></tg-spoiler>"
@@ -3795,7 +3803,10 @@ async def send_secret(c: CallbackQuery, bot: Bot, filial: str, login: str, pwd: 
     text = (f"{head}🏢 {_html.escape(filial)}\n👤 Login: <code>{_html.escape(login)}</code>\n🔒 Parol: {p}\n\n"
             f"⏳ Bu xabar {SECRET_TTL} soniyadan keyin o'chiriladi.")
     fid = FILIAL_IDS.get(filial)
-    msg = await c.message.answer(text, parse_mode="HTML", reply_markup=kb([("🔄 Yangi parol berish", f"lgn:{fid}")]))
+    btns = [("🔄 Yangi parol berish", f"lgn:{fid}")]
+    if role == ROLE_CTRL:
+        btns.append(("✏️ Login/parolni o'zim yozaman", f"afl:{fid}"))
+    msg = await c.message.answer(text, parse_mode="HTML", reply_markup=kb(btns))
     if msg:
         asyncio.create_task(delete_later(bot, msg.chat.id, msg.message_id))
 
@@ -3807,11 +3818,13 @@ async def login_show(c: CallbackQuery, bot: Bot, role: Optional[str]):
         return
     acc = one("SELECT login, pwd_enc FROM filial_accounts WHERE filial=?", (f,))
     if not acc:
-        await c.message.answer(f"❌ {f} filialiga hali login berilmagan.",
-                               reply_markup=kb([("➕ Login va parol berish", f"lgn:{FILIAL_IDS[f]}")]))
+        btns = [("➕ Avtomatik login va parol", f"lgn:{FILIAL_IDS[f]}")]
+        if role == ROLE_CTRL:
+            btns.append(("✏️ Login/parolni o'zim yozaman", f"afl:{FILIAL_IDS[f]}"))
+        await c.message.answer(f"❌ {f} filialiga hali login berilmagan.", reply_markup=kb(btns))
         return
     secret_log_add(c.from_user.id, user_name(c), role, f, "parolni ko'rdi")
-    await send_secret(c, bot, f, acc["login"], unseal(acc["pwd_enc"]))
+    await send_secret(c, bot, f, acc["login"], unseal(acc["pwd_enc"]), role=role)
 
 
 async def login_new_ask(c: CallbackQuery):
@@ -3843,7 +3856,7 @@ async def login_new_do(c: CallbackQuery, bot: Bot, role: Optional[str]):
     save_filial_password(f, login, pwd)
     who = user_name(c)
     secret_log_add(c.from_user.id, who, role, f, "yangi parol berdi" if acc else "login va parol berdi")
-    await send_secret(c, bot, f, login, pwd, "✅ Yangi parol saqlandi. Filial xodimlari qayta kirishi kerak.\n\n")
+    await send_secret(c, bot, f, login, pwd, "✅ Yangi parol saqlandi. Filial xodimlari qayta kirishi kerak.\n\n", role=role)
     await notify_role(bot, ROLE_BOSS, f"🔑 {who} ({ROLE_NAMES.get(role, '')}) {f} filialiga "
                                       f"{'yangi parol' if acc else 'login va parol'} berdi.", exclude=c.from_user.id)
 
@@ -4461,7 +4474,7 @@ async def c_undo_do(c: CallbackQuery, state: FSMContext, bot: Bot):
 
 
 # =====================================================================
-# 🛡 Admin: filial yaratish va login/parol qo'yish — v13
+# 🛡 Admin va nazoratchi: filial yaratish va login/parol qo'yish — v13/v14
 # =====================================================================
 def admin_filials_markup():
     accs = {r["filial"]: r["login"] for r in rows("SELECT filial, login FROM filial_accounts")}
@@ -4477,14 +4490,12 @@ async def a_filials(m: Message, state: FSMContext):
                    reply_markup=admin_filials_markup())
 
 
-@admin_r.callback_query(F.data == "afn")
 async def a_filial_new(c: CallbackQuery, state: FSMContext):
     await fresh(state, af_mode="new")
     await state.set_state(AdminForm.fname)
     await c.message.answer("➕ Yangi filial nomini yozing (masalan: 14-Yunusobod):")
 
 
-@admin_r.message(AdminForm.fname, NOT_MENU)
 async def a_filial_name(m: Message, state: FSMContext):
     name = " ".join((m.text or "").split())
     err = filial_name_error(name, None)
@@ -4496,7 +4507,6 @@ async def a_filial_name(m: Message, state: FSMContext):
     await m.answer(f"🏢 {name}\nEndi shu filial uchun login yozing (masalan: yunusobod):")
 
 
-@admin_r.callback_query(F.data.startswith("afl:"))
 async def a_filial_pick(c: CallbackQuery, state: FSMContext):
     f = _filial_by_id(c.data)
     if not f:
@@ -4509,7 +4519,6 @@ async def a_filial_pick(c: CallbackQuery, state: FSMContext):
                            "Yangi login yozing (eskisini qoldirish uchun o'shani yozing):")
 
 
-@admin_r.message(AdminForm.flogin, NOT_MENU)
 async def a_filial_login(m: Message, state: FSMContext):
     login = (m.text or "").strip()
     if not (3 <= len(login) <= 50) or " " in login:
@@ -4526,8 +4535,9 @@ async def a_filial_login(m: Message, state: FSMContext):
                    "Avtomatik parol uchun «0» yozing.")
 
 
-@admin_r.message(AdminForm.fpwd, NOT_MENU)
-async def a_filial_pwd(m: Message, state: FSMContext, bot: Bot):
+async def a_filial_pwd(m: Message, state: FSMContext, bot: Bot, role: Optional[str] = None):
+    role = role or ROLE_ADMIN
+    back = role_kb(role)
     pwd = (m.text or "").strip()
     try:
         await m.delete()  # parol chatda qolmasin
@@ -4542,38 +4552,46 @@ async def a_filial_pwd(m: Message, state: FSMContext, bot: Bot):
     name, login = d.get("af_name"), d.get("af_login")
     await state.clear()
     if not name or not login:
-        await m.answer("Amal eskirgan. Qaytadan boshlang.", reply_markup=admin_kb())
+        await m.answer("Amal eskirgan. Qaytadan boshlang.", reply_markup=back)
         return
     created = False
     try:
         if d.get("af_mode") == "new":
             err = filial_name_error(name, None)
             if err:
-                await m.answer("❌ " + err, reply_markup=admin_kb())
+                await m.answer("❌ " + err, reply_markup=back)
                 return
             execute("INSERT INTO filials(name, active, dt) VALUES(?,1,?)", (name, now()))
             reload_filials()
             created = True
         elif name not in FILIALS:
-            await m.answer("Filial topilmadi.", reply_markup=admin_kb())
+            await m.answer("Filial topilmadi.", reply_markup=back)
             return
         save_filial_password(name, login, pwd)
     except INTEGRITY_ERRORS:
-        await m.answer("❌ Bu login yoki nom band. Qaytadan urinib ko'ring.", reply_markup=admin_kb())
+        await m.answer("❌ Bu login yoki nom band. Qaytadan urinib ko'ring.", reply_markup=back)
         return
     who = user_name(m)
-    secret_log_add(m.from_user.id, who, ROLE_ADMIN, name, "filial yaratdi va login berdi" if created else "login/parol qo'ydi")
+    secret_log_add(m.from_user.id, who, role, name, "filial yaratdi va login berdi" if created else "login/parol qo'ydi")
     import html as _html
     msg = await m.answer(
         f"✅ {'Filial yaratildi va login berildi' if created else 'Login va parol saqlandi'}.\n\n"
         f"🏢 {_html.escape(name)}\n👤 Login: <code>{_html.escape(login)}</code>\n"
         f"🔒 Parol: <tg-spoiler><code>{_html.escape(pwd)}</code></tg-spoiler>\n\n"
         f"Parolni filial xodimiga yetkazing. ⏳ Bu xabar {SECRET_TTL} soniyadan keyin o'chiriladi.",
-        parse_mode="HTML", reply_markup=admin_kb())
+        parse_mode="HTML", reply_markup=back)
     if msg:
         asyncio.create_task(delete_later(bot, msg.chat.id, msg.message_id))
-    await notify_role(bot, ROLE_BOSS, f"🛡 Admin ({who}): «{name}» " +
+    await notify_role(bot, ROLE_BOSS, f"🛡 {ROLE_NAMES.get(role, role)} ({who}): «{name}» " +
                       ("filiali yaratildi va login berildi." if created else "filialiga yangi login/parol qo'yildi."))
+
+
+for _r in (admin_r, ctrl_r):
+    _r.callback_query.register(a_filial_new, F.data == "afn")
+    _r.callback_query.register(a_filial_pick, F.data.startswith("afl:"))
+    _r.message.register(a_filial_name, AdminForm.fname, NOT_MENU)
+    _r.message.register(a_filial_login, AdminForm.flogin, NOT_MENU)
+    _r.message.register(a_filial_pwd, AdminForm.fpwd, NOT_MENU)
 
 
 # =====================================================================
